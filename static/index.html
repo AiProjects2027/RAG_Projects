@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG Studio</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1b1f24; --muted: #5f6b7a; --line: #e2e6eb;
+    --accent: #2f6fde; --accent-soft: #e8f0fd; --good: #1e8a4c; --warn: #b7791f; --bad: #c53030;
+    --code-bg: #f3f5f8; --kept: #eaf6ee;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111418; --panel: #191d23; --ink: #e7eaee; --muted: #98a2b0; --line: #2b313a;
+            --accent: #6b9cf2; --accent-soft: #1d2a42; --code-bg: #14171c; --kept: #16291f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 16px; margin: 0; }
+  .status { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  .pill { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--code-bg); border: 1px solid var(--line); color: var(--muted); }
+  .pill b { color: var(--ink); font-weight: 600; }
+  .layout { display: grid; grid-template-columns: 300px 1fr; gap: 16px; padding: 16px 24px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 12px; }
+  .drop { display: block; border: 1.5px dashed var(--line); border-radius: 8px; padding: 18px; text-align: center; color: var(--muted); cursor: pointer; transition: .15s; }
+  .drop.over, .drop:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+  .drop small { display: block; margin-top: 4px; font-size: 12px; }
+  .docs { list-style: none; margin: 14px 0 0; padding: 0; }
+  .docs li { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; padding: 8px; border-radius: 6px; cursor: pointer; }
+  .docs li:hover { background: var(--code-bg); }
+  .docs li.active { background: var(--accent-soft); }
+  .docs .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .docs .meta { font-size: 12px; color: var(--muted); white-space: nowrap; grid-column: 1; }
+  .docs button { grid-column: 2; grid-row: 1 / span 2; }
+  .docs button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 4px; }
+  .docs button:hover { color: var(--bad); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .ask { display: flex; gap: 8px; }
+  .ask input { flex: 1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--panel); color: var(--ink); }
+  .ask input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button.primary { padding: 10px 18px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary:disabled { opacity: .6; cursor: wait; }
+  .filter { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .filter a { color: var(--accent); cursor: pointer; }
+  .answer { margin-top: 16px; }
+  .answer-text { font-size: 16px; line-height: 1.6; white-space: pre-wrap; }
+  .cite { display: inline-block; min-width: 20px; padding: 0 6px; margin: 0 1px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; cursor: pointer; text-align: center; }
+  .timings { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .timings .pill { font-family: var(--mono); }
+  .tabs { display: flex; gap: 4px; margin-top: 18px; border-bottom: 1px solid var(--line); }
+  .tabs button { border: 0; background: none; padding: 8px 12px; font: inherit; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .tab { display: none; padding-top: 14px; }
+  .tab.on { display: block; }
+  .src { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 10px; transition: .2s; }
+  .src.flash { box-shadow: 0 0 0 2px var(--accent); }
+  .src-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .src-head .file { font-weight: 600; }
+  .bar { flex: 0 0 90px; height: 6px; border-radius: 3px; background: var(--code-bg); overflow: hidden; margin-left: auto; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .score { font-family: var(--mono); font-size: 12px; color: var(--muted); width: 52px; text-align: right; }
+  .src p { margin: 0; white-space: pre-wrap; color: var(--muted); font-size: 13px; max-height: 7.5em; overflow: hidden; }
+  .src.open p { max-height: none; }
+  .src .more { font-size: 12px; color: var(--accent); cursor: pointer; margin-top: 4px; display: inline-block; }
+  .msg { margin-bottom: 14px; }
+  .msg-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 4px; }
+  .role { font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: .05em; }
+  .msg pre, pre.json { margin: 0; padding: 12px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; word-break: break-word; max-height: 460px; overflow: auto; }
+  .copy { margin-left: auto; font-size: 12px; color: var(--accent); cursor: pointer; }
+  .trace { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 1100px) { .trace { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .col h3 { font-size: 13px; margin: 0 0 2px; }
+  .col .sub { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 6px; font-size: 12.5px; padding: 5px 6px; border-radius: 5px; border: 1px solid transparent; }
+  .row .rk { color: var(--muted); font-family: var(--mono); }
+  .row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .loc { color: var(--muted); font-family: var(--mono); font-size: 11.5px; }
+  .row .sc { font-family: var(--mono); color: var(--muted); }
+  .row.kept { background: var(--kept); }
+  .row.hl { border-color: var(--accent); }
+  .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+  .error { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); padding: 10px 12px; border-radius: 8px; margin-top: 12px; white-space: pre-wrap; }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: .2s; pointer-events: none; max-width: 360px; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RAG Studio</h1>
+  <div class="status" id="status"><span class="pill">connecting…</span></div>
+</header>
+
+<div class="layout">
+  <aside class="panel">
+    <h2>Documents</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="file" multiple hidden accept=".pdf,.docx,.html,.htm,.txt,.md">
+      <span id="dropText">Drop files here or click to upload</span>
+      <small>PDF, DOCX, HTML, TXT, MD</small>
+    </label>
+    <ul class="docs" id="docs"></ul>
+    <div class="hint">Click a document to search only that file.</div>
+  </aside>
+
+  <main class="panel">
+    <form class="ask" id="ask">
+      <input id="q" placeholder="Ask a question about your documents…" autocomplete="off" autofocus>
+      <button class="primary" id="go">Ask</button>
+    </form>
+    <div class="filter" id="filter"></div>
+    <div id="out"><div class="empty">Upload documents, then ask a question. You'll see the answer, its sources, the exact prompt sent to the LLM and how each retrieval stage ranked the chunks.</div></div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const base = p => String(p || "").split(/[\\/]/).pop();
+let filterSource = null, last = null;
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3500); }
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body));
+  return body;
+}
+
+async function loadStatus() {
+  try {
+    const h = await api("/health");
+    $("#status").innerHTML = [
+      `<span class="pill">chunks <b>${h.chunks}</b></span>`,
+      `<span class="pill">embedder <b>${esc(base(h.embedder))}</b></span>`,
+      `<span class="pill">reranker <b>${esc(h.reranker ? base(h.reranker) : "off")}</b></span>`,
+      `<span class="pill">LLM <b>${esc(h.llm)}</b></span>`].join("");
+  } catch (e) { $("#status").innerHTML = `<span class="pill" style="color:var(--bad)">API offline</span>`; }
+}
+
+async function loadDocs() {
+  const docs = await api("/documents");
+  $("#docs").innerHTML = docs.length ? docs.map(d => `
+    <li class="${d.source === filterSource ? "active" : ""}" data-src="${esc(d.source)}" title="${esc(d.source)}">
+      <span class="name">${esc(d.name)}</span>
+      <span class="meta">${d.chunks} chunk${d.chunks > 1 ? "s" : ""}${d.pages > 1 ? ` · ${d.pages} pages` : ""}</span>
+      <button data-del="${esc(d.source)}" title="Remove from index">×</button>
+    </li>`).join("") : `<li class="meta" style="cursor:default">No documents indexed yet.</li>`;
+}
+
+$("#docs").addEventListener("click", async e => {
+  const del = e.target.closest("button[data-del]");
+  if (del) {
+    e.stopPropagation();
+    await api("/documents?source=" + encodeURIComponent(del.dataset.del), { method: "DELETE" });
+    if (filterSource === del.dataset.del) filterSource = null;
+    toast(`Removed ${base(del.dataset.del)} from the index`); renderFilter(); loadDocs(); loadStatus(); return;
+  }
+  const li = e.target.closest("li[data-src]");
+  if (li) { filterSource = filterSource === li.dataset.src ? null : li.dataset.src; renderFilter(); loadDocs(); }
+});
+
+function renderFilter() {
+  $("#filter").innerHTML = filterSource ? `Searching only <b>${esc(base(filterSource))}</b> · <a id="clear">search all</a>` : "";
+  const c = $("#clear"); if (c) c.onclick = () => { filterSource = null; renderFilter(); loadDocs(); };
+}
+
+async function upload(files) {
+  if (!files.length) return;
+  const fd = new FormData(); [...files].forEach(f => fd.append("files", f));
+  $("#dropText").textContent = `Indexing ${files.length} file${files.length > 1 ? "s" : ""}…`;
+  try {
+    const r = await api("/ingest", { method: "POST", body: fd });
+    const ok = r.indexed.map(x => `${x.file} (${x.chunks_indexed} chunks)`).join(", ");
+    const bad = r.errors.map(x => `${x.file}: ${x.error}`).join("; ");
+    toast((ok ? "Indexed " + ok : "") + (bad ? (ok ? " · " : "") + "Skipped " + bad : ""));
+  } catch (e) { toast("Upload failed: " + e.message); }
+  $("#dropText").textContent = "Drop files here or click to upload";
+  loadDocs(); loadStatus();
+}
+$("#file").onchange = e => { upload(e.target.files); e.target.value = ""; };
+const drop = $("#drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => upload(e.dataTransfer.files));
+
+$("#ask").onsubmit = async e => {
+  e.preventDefault();
+  const q = $("#q").value.trim(); if (!q) return;
+  $("#go").disabled = true; $("#go").textContent = "Thinking…";
+  $("#out").innerHTML = `<div class="empty">Retrieving chunks and asking the LLM…</div>`;
+  try {
+    last = await api("/query", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: q, source: filterSource, debug: true }) });
+    render(last);
+  } catch (err) { $("#out").innerHTML = `<div class="error">${esc(err.message)}</div>`; }
+  $("#go").disabled = false; $("#go").textContent = "Ask";
+};
+
+function render(r) {
+  const t = r.trace || {}, tm = t.timings_ms || {};
+  const total = Object.values(tm).reduce((a, b) => a + b, 0);
+  const answer = esc(r.answer).replace(/\[(\d+)\]/g, (m, n) => `<span class="cite" data-ref="${n}">${n}</span>`);
+  const maxScore = Math.max(...r.sources.map(s => Math.abs(s.score)), 1e-9);
+  $("#out").innerHTML = `
+    <div class="answer">
+      <div class="answer-text">${answer}</div>
+      <div class="timings">${Object.entries(tm).map(([k, v]) => `<span class="pill">${k.replace("_", " ")} <b>${v} ms</b></span>`).join("")}
+        ${total ? `<span class="pill">total <b>${total.toFixed(1)} ms</b></span>` : ""}</div>
+    </div>
+    <div class="tabs">
+      <button class="on" data-tab="sources">Sources (${r.sources.length})</button>
+      <button data-tab="prompt">Prompt sent to LLM</button>
+      <button data-tab="trace">Retrieval trace</button>
+      <button data-tab="json">Raw JSON</button>
+    </div>
+    <div class="tab on" id="tab-sources">${r.sources.map(s => `
+      <div class="src" id="src-${s.ref}">
+        <div class="src-head"><span class="cite">${s.ref}</span>
+          <span class="file">${esc(base(s.source))}</span>${s.page ? `<span class="meta">page ${s.page}</span>` : ""}
+          <span class="bar"><i style="width:${Math.max(3, 100 * Math.abs(s.score) / maxScore)}%"></i></span>
+          <span class="score">${s.score.toFixed(3)}</span></div>
+        <p>${esc(s.text)}</p>${s.text.length > 400 ? `<span class="more">Show full chunk</span>` : ""}
+      </div>`).join("") || `<div class="empty">No sources retrieved.</div>`}</div>
+    <div class="tab" id="tab-prompt">${(r.prompt || []).map((m, i) => `
+      <div class="msg"><div class="msg-head"><span class="role">${esc(m.role)}</span>
+        <span class="meta">${m.content.length.toLocaleString()} chars · ~${Math.ceil(m.content.length / 4).toLocaleString()} tokens</span>
+        <span class="copy" data-copy="${i}">Copy</span></div>
+        <pre>${esc(m.content)}</pre></div>`).join("") || `<div class="empty">No prompt was sent (nothing retrieved).</div>`}</div>
+    <div class="tab" id="tab-trace">${traceHTML(t)}</div>
+    <div class="tab" id="tab-json"><pre class="json">${esc(JSON.stringify(r, null, 2))}</pre></div>`;
+}
+
+function traceHTML(t) {
+  if (!t.vector) return `<div class="empty">No trace available.</div>`;
+  const keptIds = new Set((t.reranked || []).slice(0, t.kept).map(h => h.id));
+  const col = (title, sub, rows, final) => `<div class="col"><h3>${title}</h3><div class="sub">${sub}</div>${
+    rows.length ? rows.map((h, i) => `<div class="row ${final && i < t.kept ? "kept" : ""}" data-id="${h.id}">
+      <span class="rk">${i + 1}</span><span class="nm" title="${esc(h.source)}">${esc(h.source)}</span><span class="loc">${h.page ? `p${h.page}·` : ""}#${(h.chunk ?? 0) + 1}</span>
+      <span class="sc">${h.score.toFixed(3)}</span></div>`).join("") : `<div class="meta">no matches</div>`}</div>`;
+  return `<div class="trace">
+    ${col("1 · Vector search", "cosine similarity, by meaning", t.vector)}
+    ${col("2 · BM25 search", "keyword score, exact terms", t.bm25)}
+    ${col("3 · RRF fusion", "merged by rank position", t.fused)}
+    ${col("4 · Reranked", `cross-encoder · top ${t.kept} sent to LLM`, t.reranked, true)}
+  </div><div class="hint">Hover a chunk to see where it ranked at every stage. Green rows are the chunks sent to the LLM.</div>`;
+}
+
+$("#out").addEventListener("click", e => {
+  const tab = e.target.closest(".tabs button");
+  if (tab) {
+    document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b === tab));
+    document.querySelectorAll(".tab").forEach(p => p.classList.toggle("on", p.id === "tab-" + tab.dataset.tab));
+    return;
+  }
+  const cite = e.target.closest(".answer .cite");
+  if (cite) {
+    document.querySelector('.tabs button[data-tab="sources"]').click();
+    const el = $("#src-" + cite.dataset.ref);
+    if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1400); }
+    return;
+  }
+  const more = e.target.closest(".more");
+  if (more) { const s = more.closest(".src"); s.classList.toggle("open"); more.textContent = s.classList.contains("open") ? "Show less" : "Show full chunk"; return; }
+  const copy = e.target.closest(".copy");
+  if (copy && last) { navigator.clipboard.writeText(last.prompt[+copy.dataset.copy].content).then(() => toast("Copied")); }
+});
+$("#out").addEventListener("mouseover", e => {
+  const row = e.target.closest(".row[data-id]");
+  document.querySelectorAll(".row.hl").forEach(r => r.classList.remove("hl"));
+  if (row) document.querySelectorAll(`.row[data-id="${row.dataset.id}"]`).forEach(r => r.classList.add("hl"));
+});
+
+loadStatus(); loadDocs(); renderFilter();
+</script>
+</body>
+</html>

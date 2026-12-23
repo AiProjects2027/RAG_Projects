@@ -1,0 +1,6 @@
+{"question": "What is the refund window for annual plans?", "expected_source": "sample_policy.md", "expected_keywords": ["30 days"]}
+{"question": "Who approves expenses above 50,000 INR?", "expected_source": "sample_policy.md", "expected_keywords": ["finance director"]}
+{"question": "How often must passwords be rotated?", "expected_source": "it_security_policy.pdf", "expected_keywords": ["90 days"]}
+{"question": "Within how many hours must security incidents be reported to the SOC?", "expected_source": "it_security_policy.pdf", "expected_keywords": ["2 hours"]}
+{"question": "How long is the probation period for new joiners?", "expected_source": "onboarding_guide.docx", "expected_keywords": ["6 months"]}
+{"question": "What daily allowance do employees get when travelling abroad?", "expected_source": "travel_policy.txt", "expected_keywords": ["75 USD"]}

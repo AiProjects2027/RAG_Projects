@@ -1,0 +1,8 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+storage/
+.vscode/
+.env
+Thumbs.db

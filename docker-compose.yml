@@ -1,0 +1,26 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports: ["11434:11434"]
+    volumes: [ollama:/root/.ollama]
+    # Uncomment for NVIDIA GPU:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+
+  rag-api:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      RAG_LLM_MODEL: llama3.1:8b
+    volumes:
+      - ./data:/app/data
+      - ./storage:/app/storage
+      - hf-cache:/root/.cache/huggingface
+    depends_on: [ollama]
+
+volumes:
+  ollama:
+  hf-cache:
